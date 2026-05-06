@@ -1,0 +1,254 @@
+# ==========================================================================
+# Local Lakehouse Infrastructure - Phase 1 + Phase 2
+# Oracle -> Debezium -> Kafka -> Kafka Connect S3 Sink -> MinIO
+#                                                       -> Spark+Iceberg
+#                                                       -> Iceberg REST
+#                                                       -> Trino
+# Local testing ONLY. Single-node, insecure defaults clearly labeled.
+# ==========================================================================
+
+name: local-infra
+
+networks:
+  lakehouse:
+    name: lakehouse
+    driver: bridge
+
+volumes:
+  oracle-data:
+  kafka-data:
+  minio-data:
+
+services:
+  # -----------------------------------------------------------------------
+  # 1. Oracle Free 23ai - local CDC source
+  #    Init scripts enable ARCHIVELOG + supplemental logging + CDC user.
+  # -----------------------------------------------------------------------
+  oracle:
+    image: gvenzl/oracle-free:${ORACLE_IMAGE_TAG}
+    container_name: oracle
+    hostname: oracle
+    networks: [lakehouse]
+    restart: unless-stopped
+    shm_size: 2g
+    environment:
+      ORACLE_PWD: ${ORACLE_PWD}
+      ORACLE_DATABASE: ${ORACLE_PDB}
+      APP_USER: ${ORACLE_APP_USER}
+      APP_USER_PASSWORD: ${ORACLE_APP_PWD}
+    ports:
+      - "1521:1521"
+    volumes:
+      - oracle-data:/opt/oracle/oradata
+      - ./oracle/init:/container-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 30s
+      timeout: 10s
+      retries: 20
+      start_period: 180s
+
+  # -----------------------------------------------------------------------
+  # 2. Kafka in KRaft mode (single broker, single controller)
+  #    Two listeners: internal (kafka:9092) and host (localhost:19092).
+  # -----------------------------------------------------------------------
+  kafka:
+    image: apache/kafka:${KAFKA_IMAGE_TAG}
+    container_name: kafka
+    hostname: kafka
+    networks: [lakehouse]
+    restart: unless-stopped
+    ports:
+      - "19092:19092"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_LISTENERS: "INTERNAL://:9092,EXTERNAL://:19092,CONTROLLER://:9093"
+      KAFKA_ADVERTISED_LISTENERS: "INTERNAL://kafka:9092,EXTERNAL://localhost:19092"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "INTERNAL:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@kafka:9093"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID}
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 30s
+
+  # -----------------------------------------------------------------------
+  # 3. Kafka Connect = Debezium base image + Confluent S3 Sink plugin.
+  # -----------------------------------------------------------------------
+  kafka-connect:
+    build:
+      context: ./kafka-connect
+      args:
+        DEBEZIUM_VERSION: ${DEBEZIUM_VERSION}
+        CONFLUENT_S3_SINK_VERSION: ${CONFLUENT_S3_SINK_VERSION}
+    image: local-infra/kafka-connect:${DEBEZIUM_VERSION}
+    container_name: kafka-connect
+    hostname: kafka-connect
+    networks: [lakehouse]
+    restart: unless-stopped
+    depends_on:
+      kafka:
+        condition: service_healthy
+    ports:
+      - "8083:8083"
+    environment:
+      BOOTSTRAP_SERVERS: kafka:9092
+      GROUP_ID: connect-cluster-local
+      CONFIG_STORAGE_TOPIC: _connect_configs
+      OFFSET_STORAGE_TOPIC: _connect_offsets
+      STATUS_STORAGE_TOPIC: _connect_status
+      CONFIG_STORAGE_REPLICATION_FACTOR: 1
+      OFFSET_STORAGE_REPLICATION_FACTOR: 1
+      STATUS_STORAGE_REPLICATION_FACTOR: 1
+      KEY_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      VALUE_CONVERTER: org.apache.kafka.connect.json.JsonConverter
+      CONNECT_KEY_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_VALUE_CONVERTER_SCHEMAS_ENABLE: "false"
+      CONNECT_PLUGIN_PATH: "/kafka/connect"
+      CONNECT_REST_ADVERTISED_HOST_NAME: kafka-connect
+      # AWS creds picked up by S3 Sink (it uses the AWS SDK).
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8083/ >/dev/null"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  # -----------------------------------------------------------------------
+  # 4. MinIO (S3-compatible object storage)
+  # -----------------------------------------------------------------------
+  minio:
+    image: minio/minio:${MINIO_TAG}
+    container_name: minio
+    hostname: minio
+    networks: [lakehouse]
+    restart: unless-stopped
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      MINIO_REGION: ${MINIO_REGION}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:9000/minio/health/live >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # One-shot init: creates raw / validated / warehouse buckets.
+  minio-init:
+    image: minio/mc:latest
+    container_name: minio-init
+    networks: [lakehouse]
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+    entrypoint: ["/bin/sh", "/init/init-buckets.sh"]
+    volumes:
+      - ./minio/init-buckets.sh:/init/init-buckets.sh:ro
+    restart: "no"
+
+  # -----------------------------------------------------------------------
+  # 5. Iceberg REST Catalog (backed by JDBC catalog stored *inside* MinIO
+  #    or in-memory; here we use the simpler in-memory JDBC variant on the
+  #    container's local volume, with `warehouse` pointing at MinIO).
+  # -----------------------------------------------------------------------
+  iceberg-rest:
+    image: tabulario/iceberg-rest:${ICEBERG_REST_TAG}
+    container_name: iceberg-rest
+    hostname: iceberg-rest
+    networks: [lakehouse]
+    restart: unless-stopped
+    depends_on:
+      minio:
+        condition: service_healthy
+    ports:
+      - "8181:8181"
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_REGION: ${MINIO_REGION}
+      CATALOG_WAREHOUSE: ${ICEBERG_WAREHOUSE}
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: ${S3_ENDPOINT}
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8181/v1/config >/dev/null"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # -----------------------------------------------------------------------
+  # 6. Spark with Iceberg + S3 jars pre-bundled.
+  #    Long-running container; submit jobs via `docker exec`.
+  # -----------------------------------------------------------------------
+  spark:
+    image: tabulario/spark-iceberg:${SPARK_ICEBERG_TAG}
+    container_name: spark
+    hostname: spark
+    networks: [lakehouse]
+    restart: unless-stopped
+    depends_on:
+      iceberg-rest:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "8888:8888"   # Jupyter (bundled in image)
+      - "8088:8080"   # Spark UI
+      - "10000:10000" # Spark Thrift (unused by default)
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_KEY}
+      AWS_REGION: ${MINIO_REGION}
+    volumes:
+      - ./spark/conf/spark-defaults.conf:/opt/spark/conf/spark-defaults.conf:ro
+      - ./spark/jobs:/opt/spark/jobs:ro
+
+  # -----------------------------------------------------------------------
+  # 7. Trino (Iceberg catalog -> Iceberg REST -> MinIO)
+  # -----------------------------------------------------------------------
+  trino:
+    image: trinodb/trino:${TRINO_TAG}
+    container_name: trino
+    hostname: trino
+    networks: [lakehouse]
+    restart: unless-stopped
+    depends_on:
+      iceberg-rest:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./trino/etc:/etc/trino:ro
+    healthcheck:
+      test: ["CMD-SHELL", "/usr/lib/trino/bin/health-check"]
+      interval: 15s
+      timeout: 5s
+      retries: 20
+      start_period: 30s

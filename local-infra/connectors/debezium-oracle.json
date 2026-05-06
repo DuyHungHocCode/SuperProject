@@ -1,0 +1,32 @@
+{
+  "name": "debezium-oracle-source",
+  "config": {
+    "connector.class": "io.debezium.connector.oracle.OracleConnector",
+    "tasks.max": "1",
+
+    "database.hostname": "oracle",
+    "database.port": "1521",
+    "database.user": "C##CDCUSER",
+    "database.password": "cdc_local_2026",
+    "database.dbname": "FREE",
+    "database.pdb.name": "FREEPDB1",
+    "database.connection.adapter": "logminer",
+
+    "topic.prefix": "oracle",
+    "schema.history.internal.kafka.bootstrap.servers": "kafka:9092",
+    "schema.history.internal.kafka.topic": "schema-history.oracle",
+
+    "table.include.list": "APPUSER.VU_AN",
+
+    "snapshot.mode": "initial",
+    "include.schema.changes": "true",
+
+    "key.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "key.converter.schemas.enable": "false",
+    "value.converter": "org.apache.kafka.connect.json.JsonConverter",
+    "value.converter.schemas.enable": "false",
+
+    "log.mining.strategy": "online_catalog",
+    "log.mining.continuous.mine": "false"
+  }
+}
