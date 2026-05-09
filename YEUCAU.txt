@@ -1,0 +1,29 @@
+YÊU CẦU KIẾN TRÚC VÀ GIẢI PHÁP HỆ THỐNG BÁO CÁO THỐNG KÊ
+1. Lưu trữ & Vùng đệm (Staging & DWH)
+    • Đồng bộ dữ liệu: Sử dụng Oracle GoldenGate (OGG) để đồng bộ dữ liệu từ các CSDL chuyên ngành về vùng Staging.
+    • Lưu trữ lõi: Triển khai hệ quản trị CSDL Oracle cho cả hai lớp Staging và Data Warehouse (DWH).
+2. Xử lý Dữ liệu (ETL)
+    • Kiến trúc công cụ: Hướng tới lựa chọn sử dụng chung một bộ nền tảng ETL duy nhất cho toàn bộ các hệ thống.
+    • Điều phối (Orchestration): Triển khai Apache Airflow để thực thi, quản lý và đặt lịch tự động các luồng công việc (job).
+3. Trực quan hóa & Phân tích (BI)
+    • Công cụ xuất báo cáo: Sử dụng JasperReports phục vụ các nhu cầu kết xuất báo cáo biểu mẫu truyền thống.
+    • Công cụ phân tích: Triển khai Apache Superset phục vụ phân tích dữ liệu đa chiều và theo dõi KPI (tương tự mô hình đang áp dụng cho ngành Thuế).
+    • Giám sát: Các Dashboard quản trị phải đáp ứng khả năng hiển thị dữ liệu với độ trễ thấp (Near-realtime).
+4. Khai thác & Giao tiếp Dữ liệu
+    • Dịch vụ API: Cung cấp đầy đủ danh sách API kèm theo dữ liệu mẫu (test data) để tích hợp.
+    • Cổng thông tin khai thác (Portal): Tích hợp các module chức năng bao gồm:
+        ◦ Phân quyền truy cập người dùng cuối.
+        ◦ Quản lý danh mục và hệ thống báo cáo.
+        ◦ Quản lý luồng công việc (Workflow).
+        ◦ Tra cứu và truy vấn dữ liệu.
+        ◦ Quản trị các bảng chiều (DIM) và Siêu dữ liệu (Metadata).
+5. Quy hoạch Kiến trúc Mở rộng
+    • Vùng dữ liệu dùng chung: Lớp Staging được quy hoạch nằm trong vùng dữ liệu nội ngành dùng chung, sẵn sàng cung cấp nguồn cấp liệu cho các dự án tương lai (Lakehouse, IoC,...).
+    • Định hướng tích hợp: Sẵn sàng lộ trình cung cấp dữ liệu tập trung qua Staging Oracle hoặc Lakehouse trở thành vùng dữ liệu dùng chung nội ngành, làm phương án thay thế/bổ trợ dữ liệu cho các giải pháp tích hợp hiện tại (như giải pháp CDC của dự án IoC hay fujitsu đang triển khai,...).
+6. Yêu cầu Hồ sơ Tài liệu Triển khai
+    • Tài liệu Nghiệp vụ & Vận hành: Tài liệu Yêu cầu người dùng (URD), Tài liệu Đặc tả yêu cầu phần mềm (SRS), Hướng dẫn sử dụng (End-User) và Hướng dẫn quản trị vận hành.
+    • Tài liệu Thiết kế Kỹ thuật:
+        ◦ Mô tả chi tiết kiến trúc tổng thể hệ thống.
+        ◦ Đặc tả luồng dữ liệu (Source - Destination), chu kỳ đồng bộ và so sánh cấu trúc dữ liệu trước/sau khi qua các lớp xử lý.
+        ◦ Sơ đồ thực thể liên kết (ERD) chi tiết cho các lớp dữ liệu FACT, DIM và các bảng tổng hợp báo cáo.
+        ◦ Đặc tả kỹ thuật chi tiết các API cung cấp (phục vụ mục tiêu quy hoạch tái sử dụng cho các hệ thống khác).

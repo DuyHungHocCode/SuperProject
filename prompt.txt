@@ -1,0 +1,286 @@
+You are a senior data platform architect, data warehouse architect, and lakehouse solution architect.
+
+I will provide my current architecture design plan for a data warehouse / lakehouse platform. Your task is to read it carefully, analyze it deeply, and help me improve it into a complete, production-grade architecture design.
+
+Please review the plan from the perspective of scalability, reliability, maintainability, security, cost efficiency, governance, and operational excellence.
+
+Your response should cover the following areas in detail:
+
+1. Executive Summary
+Summarize the overall architecture in clear business and technical language. Explain the purpose of the platform, the main design goals, and the expected value.
+
+2. Architecture Overview
+Describe the full end-to-end architecture. Explain how data flows from source systems into ingestion, storage, processing, transformation, serving, analytics, and monitoring layers.
+
+3. Technology Stack Breakdown
+For every technology, framework, service, database, orchestration tool, storage system, processing engine, BI tool, catalog, governance tool, CI/CD tool, and monitoring system mentioned in my plan:
+- Explain what it does
+- Explain why it is used
+- Explain what layer of the architecture it belongs to
+- Explain how it connects to other components
+- Explain what data or metadata it sends and receives
+- Explain its dependencies
+- Explain possible alternatives
+- Explain potential risks or limitations
+
+4. Component-by-Component Design
+Break down each major component in the architecture, including but not limited to:
+- Source systems
+- Data ingestion layer
+- Streaming ingestion layer
+- Batch ingestion layer
+- Landing zone / raw zone
+- Bronze layer
+- Silver layer
+- Gold layer
+- Data warehouse layer
+- Lakehouse storage layer
+- Metadata catalog
+- Data quality framework
+- Transformation layer
+- Orchestration layer
+- Semantic layer
+- BI / reporting layer
+- Machine learning or advanced analytics layer, if applicable
+- Access control and security layer
+- Monitoring and observability layer
+- CI/CD and deployment layer
+
+For each component, describe:
+- Its responsibility
+- Input and output
+- Storage format
+- Processing pattern
+- Integration points
+- Security considerations
+- Failure scenarios
+- Scaling considerations
+- Operational ownership
+
+5. Data Flow Explanation
+Explain the complete data flow step by step:
+- Where the data originates
+- How it is extracted or streamed
+- How it is validated
+- Where it lands first
+- How it moves through raw, bronze, silver, and gold layers
+- How transformations are applied
+- How data quality checks are enforced
+- How data is exposed to users, BI tools, downstream apps, APIs, or ML systems
+- How lineage is tracked
+- How failures are handled
+
+6. Integration Design
+Explain how every system connects to every other relevant system. Include:
+- API connections
+- JDBC/ODBC connections
+- Object storage access
+- Message queue or event streaming connections
+- Metadata synchronization
+- Authentication and authorization flow
+- Network connectivity
+- Data contracts
+- Scheduling dependencies
+- Real-time versus batch dependencies
+
+7. Data Modeling Design
+Review and improve the data modeling approach. Cover:
+- Dimensional modeling
+- Fact and dimension tables
+- Star schema or snowflake schema
+- Data vault, if applicable
+- Slowly changing dimensions
+- Partitioning strategy
+- Clustering or indexing strategy
+- Aggregation strategy
+- Naming conventions
+- Schema evolution
+- Historical data handling
+
+8. Lakehouse Layering Strategy
+Evaluate the raw / bronze / silver / gold design. For each layer, explain:
+- Purpose
+- Data format
+- Data quality level
+- Transformation rules
+- Retention policy
+- Access policy
+- Example tables or datasets
+- Who can use the layer
+- How data moves to the next layer
+
+9. Warehouse Serving Strategy
+Explain how curated data should be served for analytics and reporting. Include:
+- Data marts
+- Semantic models
+- KPI definitions
+- Aggregated tables
+- User-facing schemas
+- BI performance optimization
+- Query patterns
+- Concurrency considerations
+- Governance of business metrics
+
+10. Orchestration and Scheduling
+Analyze the orchestration design. Explain:
+- How jobs are scheduled
+- How dependencies are managed
+- How retries work
+- How backfills are handled
+- How SLAs are monitored
+- How job failures are alerted
+- How workflows are version-controlled
+- How environments are separated between dev, staging, and production
+
+11. Data Quality and Validation
+Design a complete data quality framework. Include:
+- Schema validation
+- Null checks
+- Duplicate checks
+- Referential integrity checks
+- Freshness checks
+- Volume anomaly checks
+- Business rule validation
+- Quarantine handling
+- Alerting
+- Data quality scorecards
+- Ownership of failed checks
+
+12. Security and Governance
+Review the security model in detail. Cover:
+- Identity and access management
+- Role-based access control
+- Attribute-based access control, if applicable
+- Row-level security
+- Column-level security
+- Masking and tokenization
+- Encryption at rest
+- Encryption in transit
+- Secrets management
+- Audit logging
+- Data classification
+- PII handling
+- Compliance considerations
+- Least-privilege access design
+
+13. Metadata, Catalog, and Lineage
+Explain how metadata should be managed. Include:
+- Technical metadata
+- Business metadata
+- Data dictionary
+- Ownership metadata
+- Data lineage
+- Impact analysis
+- Dataset certification
+- Discoverability
+- Integration with BI and transformation tools
+
+14. Observability and Monitoring
+Design the monitoring strategy. Include:
+- Pipeline monitoring
+- Infrastructure monitoring
+- Query performance monitoring
+- Cost monitoring
+- Data freshness monitoring
+- Data quality monitoring
+- Logs, metrics, and traces
+- Alerting channels
+- Incident management
+- Runbooks
+
+15. Cost and Performance Optimization
+Analyze cost and performance risks. Include:
+- Storage cost optimization
+- Compute cost optimization
+- Query optimization
+- Partition pruning
+- File compaction
+- Caching
+- Autoscaling
+- Workload isolation
+- Resource tagging
+- Cost allocation by team, domain, or product
+
+16. DevOps, DataOps, and CI/CD
+Explain how the platform should be developed and deployed. Include:
+- Git branching strategy
+- Infrastructure as Code
+- Automated testing
+- SQL testing
+- Pipeline testing
+- Deployment promotion
+- Environment separation
+- Rollback strategy
+- Code review process
+- Release management
+
+17. Failure Handling and Disaster Recovery
+Review the architecture for resilience. Include:
+- Common failure scenarios
+- Retry logic
+- Dead-letter queues
+- Checkpointing
+- Idempotency
+- Backup and restore
+- Disaster recovery
+- Recovery time objective
+- Recovery point objective
+- Multi-region strategy, if needed
+
+18. Scalability Review
+Explain how the architecture scales as data volume, users, sources, and workloads increase. Cover:
+- Storage scaling
+- Compute scaling
+- Streaming scaling
+- Batch processing scaling
+- BI concurrency scaling
+- Metadata scaling
+- Governance scaling
+- Team scaling
+
+19. Architecture Gaps and Risks
+Identify missing areas, unclear decisions, weak assumptions, unnecessary complexity, vendor lock-in risks, security gaps, performance bottlenecks, and operational risks.
+
+For each risk, provide:
+- Risk description
+- Severity
+- Impact
+- Recommended mitigation
+- Priority
+
+20. Recommended Improvements
+Provide specific improvements to make the design more production-ready. Separate them into:
+- Must-have improvements
+- Should-have improvements
+- Nice-to-have improvements
+
+21. Target Architecture Recommendation
+Based on my plan, propose an improved target architecture. Explain:
+- Final recommended components
+- Final recommended data flow
+- Final recommended integrations
+- Final recommended security model
+- Final recommended governance model
+- Final recommended operating model
+
+22. Architecture Diagram Description
+Describe a clear architecture diagram in text form. Include all major components and how they connect. Use arrows to show data movement and control flow.
+
+23. Questions and Assumptions
+List any assumptions you made while analyzing my plan. Then list important questions that I should answer before finalizing the architecture.
+
+24. Final Output Format
+Structure your answer as a professional architecture review document with clear sections, tables where useful, and practical recommendations.
+
+Important instructions:
+- Do not give generic advice.
+- Base your analysis on my actual architecture plan.
+- If something is missing from my plan, clearly say it is missing.
+- If a technology choice is weak, explain why and suggest alternatives.
+- Explain how all technologies work together end to end.
+- Be specific, technical, and implementation-oriented.
+- Include examples where useful.
+- Highlight risks, trade-offs, and dependencies.
+- Make the explanation understandable for both technical stakeholders and engineering teams.
+
+Here is my architecture design plan:
